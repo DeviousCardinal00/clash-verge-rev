@@ -88,56 +88,56 @@ pub fn use_seq(seq: SeqMap, mut config: Mapping, field: &str) -> Mapping {
     let mut updated_groups = Sequence::new();
     let mut appended_to_selector = false;
     for group in proxy_groups {
-        if let Value::Mapping(mut group_map) = group {
-            let mut group_proxies = match group_map.remove("proxies") {
-                Some(Value::Sequence(proxies)) => Some(
-                    proxies
-                        .into_iter()
-                        .filter(|p| {
-                            if let Value::String(name) = p {
-                                !delete.contains(name)
-                            } else {
-                                true
-                            }
-                        })
-                        .collect::<Sequence>(),
-                ),
-                Some(value) => {
-                    group_map.insert(Value::String("proxies".into()), value);
-                    None
-                }
-                None => None,
-            };
-
-            if !appended_to_selector && !added_proxy_names.is_empty() && is_selector_group(&group_map) {
-                let base_group_proxies = group_proxies.unwrap_or_else(Sequence::new);
-                let mut merged_proxies = Sequence::new();
-                let mut seen_proxy_names = HashSet::new();
-                for name in &added_proxy_names {
-                    if seen_proxy_names.insert(name.clone()) {
-                        merged_proxies.push(Value::String(name.clone()));
-                    }
-                }
-                for value in base_group_proxies {
-                    if let Value::String(name) = &value
-                        && !seen_proxy_names.insert(name.to_owned())
-                    {
-                        continue;
-                    }
-
-                    merged_proxies.push(value);
-                }
-                group_proxies = Some(merged_proxies);
-                appended_to_selector = true;
-            }
-
-            if let Some(group_proxies) = group_proxies {
-                group_map.insert(Value::String("proxies".into()), Value::Sequence(group_proxies));
-            }
-            updated_groups.push(Value::Mapping(group_map));
-        } else {
+        let Value::Mapping(mut group_map) = group else {
             updated_groups.push(group);
+            continue;
+        };
+        let mut group_proxies = match group_map.remove("proxies") {
+            Some(Value::Sequence(proxies)) => Some(
+                proxies
+                    .into_iter()
+                    .filter(|p| {
+                        if let Value::String(name) = p {
+                            !delete.contains(name)
+                        } else {
+                            true
+                        }
+                    })
+                    .collect::<Sequence>(),
+            ),
+            Some(value) => {
+                group_map.insert(Value::String("proxies".into()), value);
+                None
+            }
+            None => None,
+        };
+
+        if !appended_to_selector && !added_proxy_names.is_empty() && is_selector_group(&group_map) {
+            let base_group_proxies = group_proxies.unwrap_or_else(Sequence::new);
+            let mut merged_proxies = Sequence::new();
+            let mut seen_proxy_names = HashSet::new();
+            for name in &added_proxy_names {
+                if seen_proxy_names.insert(name.clone()) {
+                    merged_proxies.push(Value::String(name.clone()));
+                }
+            }
+            for value in base_group_proxies {
+                if let Value::String(name) = &value
+                    && !seen_proxy_names.insert(name.to_owned())
+                {
+                    continue;
+                }
+
+                merged_proxies.push(value);
+            }
+            group_proxies = Some(merged_proxies);
+            appended_to_selector = true;
         }
+
+        if let Some(group_proxies) = group_proxies {
+            group_map.insert(Value::String("proxies".into()), Value::Sequence(group_proxies));
+        }
+        updated_groups.push(Value::Mapping(group_map));
     }
     config.insert(Value::String("proxy-groups".into()), Value::Sequence(updated_groups));
 
